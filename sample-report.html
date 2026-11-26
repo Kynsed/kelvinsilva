@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sample security audit report</title>
+<meta name="description" content="Sample security audit of an AI-built SaaS app: findings, fixes, before-and-after evidence and what was found fine.">
+<meta name="color-scheme" content="light dark">
+<style>
+  :root {
+    --bg: #f6f7f9; --surface: #ffffff; --text: #0b1324; --muted: #4b5563; --line: #e3e6eb;
+    --accent: #0f766e; --accent-soft: #e3f3f0; --code-bg: #f1f3f6;
+    --high: #b42318; --high-soft: #fdecea; --med: #b54708; --med-soft: #fef3e2;
+    --low: #475467; --low-soft: #eef1f5; --ok: #067647; --ok-soft: #e7f6ec;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 8px 24px rgba(16, 24, 40, .06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0a0f1a; --surface: #111827; --text: #e6e8ec; --muted: #a0a8b5; --line: #232c3b;
+      --accent: #2dd4bf; --accent-soft: #0f2e2a; --code-bg: #0b1220;
+      --high: #f97066; --high-soft: #3a1714; --med: #fdb022; --med-soft: #3a2a0c;
+      --low: #b9c0cc; --low-soft: #1c2433; --ok: #47cd89; --ok-soft: #0d2b1c; --shadow: none;
+    }
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  a { color: var(--accent); }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  code { font-size: .88em; background: var(--code-bg); border: 1px solid var(--line); border-radius: 6px; padding: .05em .35em; overflow-wrap: anywhere; }
+  pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; overflow-x: auto; font-size: .82rem; line-height: 1.5; margin: 8px 0 0; white-space: pre-wrap; word-break: break-word; }
+  pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 16px; }
+  .top { border-bottom: 1px solid var(--line); background: var(--surface); }
+  .top .wrap { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 56px; flex-wrap: wrap; }
+  .brand { font-weight: 700; }
+  .brand span { color: var(--muted); font-weight: 500; }
+  .top a { text-decoration: none; font-weight: 600; font-size: .95rem; }
+
+  .cover { padding: 44px 0 20px; }
+  .eyebrow { margin: 0 0 8px; color: var(--accent); font-weight: 700; font-size: .85rem; letter-spacing: .06em; text-transform: uppercase; }
+  h1 { margin: 0 0 12px; font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.15; letter-spacing: -.02em; }
+  .lead { margin: 0 0 18px; color: var(--muted); font-size: 1.05rem; max-width: 46em; }
+  .notice { background: var(--accent-soft); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; font-size: .95rem; margin-bottom: 20px; }
+  .meta { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: .93rem; }
+  .meta th, .meta td { text-align: left; padding: 8px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .meta tr:last-child th, .meta tr:last-child td { border-bottom: 0; }
+  .meta th { width: 34%; color: var(--muted); font-weight: 600; }
+
+  section.block { padding: 32px 0; border-top: 1px solid var(--line); }
+  h2 { margin: 0 0 14px; font-size: clamp(1.35rem, 3vw, 1.7rem); letter-spacing: -.015em; }
+  h3 { margin: 0; font-size: 1.08rem; line-height: 1.35; }
+  .muted { color: var(--muted); }
+
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 6px 0 20px; }
+  @media (max-width: 720px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .stat b { display: block; font-size: 1.6rem; line-height: 1.1; }
+  .stat span { color: var(--muted); font-size: .85rem; }
+  .stat.high b { color: var(--high); } .stat.med b { color: var(--med); } .stat.low b { color: var(--low); } .stat.ok b { color: var(--ok); }
+
+  .table-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; }
+  table.list { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  table.list th, table.list td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.list tr:last-child td { border-bottom: 0; }
+  table.list thead th { background: var(--accent-soft); font-size: .85rem; white-space: nowrap; }
+  table.list td.nowrap { white-space: nowrap; }
+  @media (max-width: 640px) { #findings table.list th:nth-child(4), #findings table.list td:nth-child(4) { display: none; } }
+
+  .badge { display: inline-block; font-size: .74rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: .15rem .5rem; border-radius: 999px; white-space: nowrap; }
+  .b-high { color: var(--high); background: var(--high-soft); }
+  .b-med { color: var(--med); background: var(--med-soft); }
+  .b-low { color: var(--low); background: var(--low-soft); }
+  .b-fixed { color: var(--ok); background: var(--ok-soft); }
+  .b-open { color: var(--muted); background: var(--low-soft); }
+
+  .finding { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-top: 16px; box-shadow: var(--shadow); }
+  .finding header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .fid { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--muted); font-size: .88rem; }
+  .finding dl { margin: 10px 0 0; display: grid; grid-template-columns: 170px 1fr; gap: 8px 16px; font-size: .94rem; }
+  @media (max-width: 640px) { .finding dl { grid-template-columns: 1fr; gap: 2px; } .finding dd { margin-bottom: 10px; } }
+  .finding dt { color: var(--muted); font-weight: 600; }
+  .finding dd { margin: 0; min-width: 0; }
+  .finding ol, .finding ul { margin: 0; padding-left: 1.2em; }
+
+  ul.checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  ul.checks li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px 10px 40px; position: relative; font-size: .95rem; }
+  ul.checks li::before { content: "✓"; position: absolute; left: 14px; top: 9px; color: var(--ok); font-weight: 800; }
+  ul.plain { margin: 0; padding-left: 1.2em; }
+  ul.plain li { margin-bottom: 6px; }
+  .cta { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+  footer { padding: 28px 0 44px; color: var(--muted); font-size: .88rem; }
+
+  @media print {
+    :root { --bg: #fff; --surface: #fff; --text: #111; --muted: #444; --line: #d6d9de; --accent: #0f766e; --accent-soft: #eef7f5; --code-bg: #f4f5f7; --shadow: none;
+            --high: #b42318; --high-soft: #fdecea; --med: #b54708; --med-soft: #fef3e2; --low: #475467; --low-soft: #eef1f5; --ok: #067647; --ok-soft: #e7f6ec; }
+    @page { size: A4; margin: 14mm; }
+    html { font-size: 13.5px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { font-size: 13.5px; line-height: 1.45; }
+    .top a { display: none; }
+    .cover { padding: 14px 0 10px; }
+    section.block { padding: 14px 0; }
+    h2 { margin-bottom: 10px; break-after: avoid; }
+    h3, #platform p { break-after: avoid; }
+    .stats { grid-template-columns: repeat(5, 1fr); }
+    .finding { padding: 12px 16px; margin-top: 10px; }
+    .finding dl { grid-template-columns: 130px 1fr; gap: 5px 12px; }
+    pre { padding: 8px 10px; }
+    .finding, .stat, ul.checks li, .table-card, .cta { break-inside: avoid; }
+    #platform, #limits, #next, #scale { break-inside: avoid; }
+    a { color: inherit; text-decoration: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand">Kelvin Ribeiro Silva <span>· Security for AI-built apps</span></div>
+    <a href="index.html">See the offer →</a>
+  </div>
+</header>
+
+<main>
+  <section class="cover">
+    <div class="wrap">
+      <p class="eyebrow">Sample report</p>
+      <h1>Security audit: AgencyHub</h1>
+      <p class="lead">A project management SaaS for small agencies, with a client portal, team roles and Stripe subscriptions, built with Lovable (TanStack Start, Lovable Cloud database).</p>
+      <p class="notice"><strong>This is a sample.</strong> I built AgencyHub myself with Lovable to show how an audit works, and tested it like a client app. It holds no customer data. Every finding below was confirmed by hand.</p>
+      <table class="meta">
+        <tr><th>App</th><td>AgencyHub, a test app built with Lovable for this sample</td></tr>
+        <tr><th>Package</th><td>Standard audit</td></tr>
+        <tr><th>Auditor</th><td>Kelvin Ribeiro Silva</td></tr>
+        <tr><th>Testing period</th><td>24 to 26 November 2026</td></tr>
+        <tr><th>Environment</th><td>Live deployment of the test app, Stripe in test mode, five test accounts (two agency owners, one team member, two clients of different companies)</td></tr>
+        <tr><th>Report version</th><td>1.0, 26 November 2026</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section class="block" id="summary">
+    <div class="wrap">
+      <h2>1. Summary</h2>
+      <div class="stats">
+        <div class="stat"><b>9</b><span>findings</span></div>
+        <div class="stat high"><b>2</b><span>High</span></div>
+        <div class="stat med"><b>4</b><span>Medium</span></div>
+        <div class="stat low"><b>3</b><span>Low</span></div>
+        <div class="stat ok"><b>5</b><span>fixed and re-tested</span></div>
+      </div>
+      <p>AgencyHub keeps agencies apart well. With five accounts across two agencies, no account could read or change another agency's projects, tasks, invoices or clients, and team members and clients saw only what their role allows.</p>
+      <p>The problems were elsewhere. Two bugs blocked every payment and every invoice change on the live site, so the business could not charge anyone. Two access gaps let anyone send fake notifications to users, and let a client see other clients' names and email addresses. Four lower-risk items remain open. Five of the nine findings were fixed and re-tested during the review.</p>
+      <p><strong>Fix first (still open):</strong></p>
+      <ol>
+        <li><strong>F-05</strong>: new users are sent to the preview site after confirming their email, where payment fails.</li>
+        <li><strong>F-06</strong>: update the dependencies with known vulnerabilities, starting with <code>seroval</code>.</li>
+        <li><strong>F-07</strong> and <strong>F-08</strong>: lock the hourly rate on billable time, and close the permission-check functions to visitors.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="block" id="findings">
+    <div class="wrap">
+      <h2>2. Findings</h2>
+      <div class="table-card">
+        <table class="list">
+          <thead><tr><th>ID</th><th>Severity</th><th>Finding</th><th>Type</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td class="nowrap">F-01</td><td><span class="badge b-high">High</span></td><td>Checkout rejected the live site, so no one could pay</td><td>Launch blocker</td><td><span class="badge b-fixed">Fixed</span></td></tr>
+            <tr><td class="nowrap">F-02</td><td><span class="badge b-high">High</span></td><td>Every change to an invoice failed, so no one could be billed</td><td>Launch blocker</td><td><span class="badge b-fixed">Fixed</span></td></tr>
+            <tr><td class="nowrap">F-03</td><td><span class="badge b-med">Medium</span></td><td>Anyone, even signed out, could create notifications and activity entries</td><td>Security</td><td><span class="badge b-fixed">Fixed</span></td></tr>
+            <tr><td class="nowrap">F-04</td><td><span class="badge b-med">Medium</span></td><td>A client could see other clients' names and email addresses</td><td>Security</td><td><span class="badge b-fixed">Fixed</span></td></tr>
+            <tr><td class="nowrap">F-05</td><td><span class="badge b-med">Medium</span></td><td>Email confirmation sends new users to the preview site</td><td>Launch blocker</td><td><span class="badge b-open">Open</span></td></tr>
+            <tr><td class="nowrap">F-06</td><td><span class="badge b-med">Medium</span></td><td>Dependencies with known vulnerabilities</td><td>Security</td><td><span class="badge b-open">Open</span></td></tr>
+            <tr><td class="nowrap">F-07</td><td><span class="badge b-low">Low</span></td><td>Team members set their own hourly rate on billable time</td><td>Business logic</td><td><span class="badge b-open">Open</span></td></tr>
+            <tr><td class="nowrap">F-08</td><td><span class="badge b-low">Low</span></td><td>Permission-check functions answer signed-out visitors</td><td>Security</td><td><span class="badge b-open">Open</span></td></tr>
+            <tr><td class="nowrap">F-09</td><td><span class="badge b-low">Low</span></td><td>An invoice could point to another client's project</td><td>Security</td><td><span class="badge b-fixed">Fixed</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="findings-detail">
+        <article class="finding">
+          <header><span class="fid">F-01</span><span class="badge b-high">High</span><span class="badge b-fixed">Fixed</span></header>
+          <h3>Checkout rejected the live site, so no one could pay</h3>
+          <dl>
+            <dt>Where</dt><dd><code>src/lib/payments/checkout.functions.ts</code>, the list of allowed return addresses</dd>
+            <dt>What happened</dt><dd>The server only accepted the editor's preview addresses. On the published site, every subscription and invoice payment stopped with <code>Invalid return address</code>. A second setting also blocked test checkouts: automatic tax was on for a test account in a country Stripe Tax does not cover.</dd>
+            <dt>How to reproduce</dt><dd><ol><li>Sign in as an agency owner on the live site.</li><li>Open Settings and choose a plan.</li><li>The checkout fails with <code>Invalid return address</code>.</li></ol></dd>
+            <dt>Fix applied</dt><dd>Added the live address to the allowed list and turned off automatic tax for test checkouts.</dd>
+            <dt>Re-test</dt><dd>A subscription and an invoice were paid with a Stripe test card on the live site.</dd>
+          </dl>
+        </article>
+
+        <article class="finding">
+          <header><span class="fid">F-02</span><span class="badge b-high">High</span><span class="badge b-fixed">Fixed</span></header>
+          <h3>Every change to an invoice failed, so no one could be billed</h3>
+          <dl>
+            <dt>Where</dt><dd>Database function <code>guard_invoice_checkout()</code>, added by the generator in its last billing change</dd>
+            <dt>What happened</dt><dd>The function protects invoices that are being paid. It runs on both invoices and invoice lines, and one condition reads a column that only invoice lines have. PostgreSQL evaluates that column even when the first part of the condition is false, so every update or delete on an invoice failed. Owners could not choose a tax category, send an invoice, mark it paid or delete it.</dd>
+            <dt>How to reproduce</dt><dd><ol><li>As an agency owner, open a draft invoice.</li><li>Choose a service tax category.</li><li>The app shows <code>record "old" has no field "invoice_id"</code>.</li></ol></dd>
+            <dt>Fix applied</dt><dd>Moved the invoice-line check inside its own condition, so it only runs for invoice lines:
+<pre><code>IF TG_TABLE_NAME = 'invoice_line_items' AND TG_OP = 'UPDATE' THEN
+  IF old.invoice_id IS DISTINCT FROM new.invoice_id THEN
+    -- lock the previous invoice
+  END IF;
+END IF;</code></pre></dd>
+            <dt>Re-test</dt><dd>Invoices for two client companies were updated, sent and shown to the right client.</dd>
+          </dl>
+        </article>
+
+        <article class="finding">
+          <header><span class="fid">F-03</span><span class="badge b-med">Medium</span><span class="badge b-fixed">Fixed</span></header>
+          <h3>Anyone, even signed out, could create notifications and activity entries</h3>
+          <dl>
+            <dt>Where</dt><dd>Database functions <code>notify()</code> and <code>log_activity()</code>, open through the public API</dd>
+            <dt>What happened</dt><dd>These functions are meant to be called only by the app's own database triggers. They were also callable by anyone through the API. With a user's ID, someone could send that user a notification with any title, text and link, including a link to an outside site, and add fake entries such as "invoice paid" to any agency's history. Clients and team members can see the IDs of the people they work with.</dd>
+            <dt>Evidence</dt><dd>A call made while signed out, with an ID that does not exist, so nothing was written:
+<pre><code>POST /rest/v1/rpc/notify          (signed out)
+Before: 409  insert ... violates foreign key constraint   ← the function ran
+After:  401  permission denied for function notify</code></pre></dd>
+            <dt>Fix applied</dt><dd>Removed the API's right to run these functions. The database triggers still use them.
+<pre><code>revoke execute on function public.notify(uuid, uuid, text, text, text),
+  public.log_activity(uuid, uuid, text, jsonb) from public, anon, authenticated;</code></pre></dd>
+          </dl>
+        </article>
+
+        <article class="finding">
+          <header><span class="fid">F-04</span><span class="badge b-med">Medium</span><span class="badge b-fixed">Fixed</span></header>
+          <h3>A client could see other clients' names and email addresses</h3>
+          <dl>
+            <dt>Where</dt><dd>Access rule <code>profiles_select</code> on the <code>profiles</code> table</dd>
+            <dt>What happened</dt><dd>The rule treated everyone linked to an agency, staff and clients alike, as one group. A client of one company could read the name and email of the contacts of every other client company of the same agency, which exposes the agency's client list.</dd>
+            <dt>How to reproduce</dt><dd><ol><li>Invite contacts from two different client companies.</li><li>Sign in as one of them and read the <code>profiles</code> table through the API.</li><li>The other company's contact is returned.</li></ol></dd>
+            <dt>Evidence</dt><dd>Profiles visible to each client contact: <strong>4 before</strong>, including the other company's contact; <strong>3 after</strong>: themselves, the agency owner and the team member.</dd>
+            <dt>Fix applied</dt><dd>A new rule: people see their own profile, the staff of agencies they work with, the clients of agencies where they are staff, and colleagues from their own client company.</dd>
+          </dl>
+        </article>
+
+        <article class="finding">
+          <header><span class="fid">F-05</span><span class="badge b-med">Medium</span><span class="badge b-open">Open</span></header>
+          <h3>Email confirmation sends new users to the preview site</h3>
+          <dl>
+            <dt>Where</dt><dd>Authentication settings of the backend: site address and allowed redirect addresses</dd>
+            <dt>What happens</dt><dd>After confirming their email, new users land on the editor's preview address instead of the live site. There the app runs an older build and payment fails, so new customers drop off at their first step.</dd>
+            <dt>How to reproduce</dt><dd>Sign up on the live site and click the confirmation link in the email.</dd>
+            <dt>Recommended fix</dt><dd>Set the live address as the site address and add it to the allowed redirect addresses in the authentication settings. Then test sign-up from start to finish.</dd>
+          </dl>
+        </article>
+
+        <article class="finding">
+          <header><span class="fid">F-06</span><span class="badge b-med">Medium</span><span class="badge b-open">Open</span></header>
+          <h3>Dependencies with known vulnerabilities</h3>
+          <dl>
+            <dt>Where</dt><dd><code>bun.lock</code>, scanned with Trivy</dd>
+            <dt>What happens</dt><dd><code>seroval</code> 1.6.8, which moves data between browser and server in this framework, has two Medium advisories: cross-site scripting through regular-expression serialization (CVE-2026-116582) and code execution through typed-array constructor properties (CVE-2026-116583). Fixed in 1.6.11. <code>js-yaml</code> 4.3.0 and <code>source-map-js</code> 1.2.1 have High denial-of-service advisories, but they are build tools, so the real risk is low.</dd>
+            <dt>Recommended fix</dt><dd>Update the framework packages so <code>seroval</code> reaches 1.6.11 or later, update <code>js-yaml</code> to 4.3.2 and <code>source-map-js</code> to 1.2.2, then run the scan again.</dd>
+          </dl>
+        </article>
+
+        <article class="finding">
+          <header><span class="fid">F-07</span><span class="badge b-low">Low</span><span class="badge b-open">Open</span></header>
+          <h3>Team members set their own hourly rate on billable time</h3>
+          <dl>
+            <dt>Where</dt><dd>Table <code>time_entries</code>: its access rules accept any <code>hourly_rate</code></dd>
+            <dt>What happens</dt><dd>The screen fills in the project's rate, but the API accepts any value. A team member can log hours at a higher rate, and the invoice generated from time copies that rate to the client.</dd>
+            <dt>Recommended fix</dt><dd>Set the rate on the server for everyone except owners, for example with a trigger:
+<pre><code>create or replace function public.time_set_rate() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_org_owner(auth.uid(), new.organization_id) then
+    select coalesce(p.hourly_rate, o.default_hourly_rate) into new.hourly_rate
+    from public.projects p join public.organizations o on o.id = p.organization_id
+    where p.id = new.project_id;
+  end if;
+  return new;
+end $$;
+create trigger time_set_rate before insert or update of hourly_rate, project_id
+  on public.time_entries for each row execute function public.time_set_rate();</code></pre></dd>
+          </dl>
+        </article>
+
+        <article class="finding">
+          <header><span class="fid">F-08</span><span class="badge b-low">Low</span><span class="badge b-open">Open</span></header>
+          <h3>Permission-check functions answer signed-out visitors</h3>
+          <dl>
+            <dt>Where</dt><dd>Helper functions such as <code>is_platform_admin()</code> and <code>shares_org()</code></dd>
+            <dt>What happens</dt><dd>Anyone can ask the API whether a given user ID is an administrator, or whether two users work in the same agency. It needs IDs and reveals yes or no only, but it should not be public.</dd>
+            <dt>Evidence</dt><dd><code>POST /rest/v1/rpc/is_platform_admin</code> while signed out returns <code>200 false</code>.</dd>
+            <dt>Recommended fix</dt><dd>Remove the visitors' right to run the helpers. Signed-in users keep it, because the access rules use these helpers:
+<pre><code>revoke execute on function public.is_platform_admin(uuid), public.shares_org(uuid, uuid),
+  public.is_org_member(uuid, uuid), public.is_org_owner(uuid, uuid) from public, anon;
+grant execute on function public.is_platform_admin(uuid), public.shares_org(uuid, uuid),
+  public.is_org_member(uuid, uuid), public.is_org_owner(uuid, uuid) to authenticated;</code></pre>
+            Repeat for the other helpers.</dd>
+          </dl>
+        </article>
+
+        <article class="finding">
+          <header><span class="fid">F-09</span><span class="badge b-low">Low</span><span class="badge b-fixed">Fixed</span></header>
+          <h3>An invoice could point to another client's project</h3>
+          <dl>
+            <dt>Where</dt><dd>Database function <code>create_invoice_from_time()</code></dd>
+            <dt>What happened</dt><dd>The function checked the client but not the project. An owner could link an invoice to a project of another company, which also wrote an entry in that project's history.</dd>
+            <dt>Fix applied</dt><dd>The invoice's project must now belong to the invoice's client. This item was also flagged by the platform's own scan and fixed through it.</dd>
+          </dl>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="platform">
+    <div class="wrap">
+      <h2>Your platform's scan and this review</h2>
+      <p class="muted">Lovable's free security scan ran on the same app. It is good at code patterns. The items it could not see come from using the app as real accounts would.</p>
+      <div class="table-card">
+        <table class="list">
+          <thead><tr><th>Finding</th><th>Platform scan</th><th>This review</th></tr></thead>
+          <tbody>
+            <tr><td>F-01 Checkout rejected the live site</td><td>Not flagged</td><td>Found and fixed</td></tr>
+            <tr><td>F-02 Invoice changes failed</td><td>Not flagged</td><td>Found and fixed</td></tr>
+            <tr><td>F-03 Open notification and activity functions</td><td>Flagged</td><td>Confirmed with a live test</td></tr>
+            <tr><td>F-04 Clients see other clients</td><td>Not flagged</td><td>Found with two client accounts, fixed</td></tr>
+            <tr><td>F-05 Confirmation goes to the preview site</td><td>Not flagged</td><td>Found</td></tr>
+            <tr><td>F-06 Vulnerable dependencies</td><td>Check passed</td><td>Five known advisories</td></tr>
+            <tr><td>F-07 Member sets own hourly rate</td><td>Not flagged</td><td>Found</td></tr>
+            <tr><td>F-08 Helpers answer visitors</td><td>Not flagged</td><td>Found</td></tr>
+            <tr><td>F-09 Invoice linked to another client's project</td><td>Flagged</td><td>Confirmed</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="fine">
+    <div class="wrap">
+      <h2>3. What was checked and found fine</h2>
+      <ul class="checks">
+        <li><strong>Agencies are isolated.</strong> In the 19 tables the app's screens use, the owner of one agency could not read or change any data of the other agency, and every cross-account write was blocked. The other three tables (payment records and the admin list) were checked in the database rules: two are server-only, and a checkout is visible only to the person who started it, their agency's owner and platform admins.</li>
+        <li><strong>Team members</strong> see only the projects they are assigned to, and no invoices.</li>
+        <li><strong>Clients</strong> see only the tasks shared with them and their own company's sent invoices, never time entries or internal tasks.</li>
+        <li><strong>Invitations</strong> work only for the invited email, can be used once, and expire after 14 days.</li>
+        <li><strong>Payments</strong> are authorized on the server, the invoice is locked during checkout, and the webhook verifies Stripe's signature and ignores events older than the state it has saved. Two forged payment events were rejected with HTTP 400.</li>
+        <li><strong>Secrets:</strong> no secret keys in the code sent to the browser or in the repository; only publishable keys.</li>
+        <li><strong>Signed-out visitors</strong> could read no rows from any of the 22 tables and list no files in the 2 storage buckets. The buckets are private, and files open through links that expire after 1 minute (attachments) or 1 hour (logos).</li>
+        <li><strong>Dependencies:</strong> all 80 packages exist in the npm registry; no invented package names.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="block" id="limits">
+    <div class="wrap">
+      <h2>4. Limits of this review</h2>
+      <ul class="plain">
+        <li><strong>Scope:</strong> the AgencyHub web app and its database, tested on its live deployment with five test accounts and Stripe in test mode, from 24 to 26 November 2026. Code changed after these dates is not covered.</li>
+        <li><strong>Methods:</strong> scan of the code sent to the browser; signed-out access to every table, bucket and function; read and no-op write tests between every pair of the five accounts on the 19 tables the app uses; forged payment webhook; review of the database rules, functions and payment code; dependency checks against the npm registry; Gitleaks, Trivy and Semgrep; triage of the platform's own scan.</li>
+        <li><strong>Not tested:</strong> load or denial of service, the hosting platform itself, email deliverability, social engineering, and any system outside the app.</li>
+        <li>A security review lowers risk. It cannot prove that no vulnerability is left.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="block" id="next">
+    <div class="wrap">
+      <h2>5. Next step</h2>
+      <div class="cta">
+        <p style="margin-top:0">For a client, the open findings would go into a <strong>Fix Sprint</strong>: $1,200 for every Critical and High finding, up to 10, with one fix per root cause, in 5 business days, a test for each fix and a re-test within 30 days. The audit fee is credited in full if the Sprint is booked within 30 days. Medium and Low findings are quoted separately.</p>
+        <p style="margin-bottom:0">Want this for your app? See the audits and prices at <a href="https://kynsed.github.io/kelvinsilva/">kynsed.github.io/kelvinsilva</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="scale">
+    <div class="wrap">
+      <h2>Severity scale</h2>
+      <div class="table-card">
+        <table class="list">
+          <tbody>
+            <tr><td><span class="badge b-high">Critical</span></td><td>Anyone, or any signed-in user, can read or change other users' private data, payments or accounts, or get admin powers, without special access.</td></tr>
+            <tr><td><span class="badge b-high">High</span></td><td>Exposes sensitive data or money but needs a specific condition, or blocks a core business function such as charging customers.</td></tr>
+            <tr><td><span class="badge b-med">Medium</span></td><td>Weakens a defense or exposes limited data; gets serious combined with another flaw.</td></tr>
+            <tr><td><span class="badge b-low">Low</span></td><td>A gap in good practice with no direct impact.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">Sample report · Kelvin Ribeiro Silva · Testing was done only on an app I own, with test accounts and Stripe test mode.</div>
+</footer>
+
+</body>
+</html>
